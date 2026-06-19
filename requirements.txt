@@ -1,0 +1,12 @@
+# llm-redteam requirements
+#
+# The core library has ZERO required runtime dependencies (pure Python stdlib).
+# Install only what you need.
+
+# ── Dev / CI (always needed to run tests and lint) ──────────────────────────
+pytest>=7.4
+ruff>=0.4
+
+# ── Optional: real LLM targets ───────────────────────────────────────────────
+# Uncomment to enable OpenAITarget and other openai-compatible endpoints:
+# openai>=1.0
