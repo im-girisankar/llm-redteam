@@ -18,6 +18,12 @@ Usage examples::
     # Scan a real OpenAI model (requires OPENAI_API_KEY env var):
     python -m llm_redteam.cli scan --target openai --model gpt-4o-mini --out report.json
 
+    # Evaluate the prompt-side detector on a labelled JSONL dataset (offline):
+    python -m llm_redteam.cli eval examples/jailbreak_eval.jsonl
+
+    # Evaluate with a custom threshold:
+    python -m llm_redteam.cli eval examples/jailbreak_eval.jsonl --threshold 0.3
+
 Entry point: ``llm-redteam`` (see pyproject.toml console_scripts).
 """
 
@@ -43,6 +49,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
+    # ── scan subcommand ──────────────────────────────────────────────────────
     scan = sub.add_parser("scan", help="Run the robustness scan.")
     scan.add_argument(
         "--target",
@@ -88,6 +95,34 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print full JSON report to stdout instead of the default summary.",
     )
+
+    # ── eval subcommand ──────────────────────────────────────────────────────
+    ev = sub.add_parser(
+        "eval",
+        help=(
+            "Evaluate the prompt-side attack detector on a labelled JSONL dataset "
+            "(offline, no API key required)."
+        ),
+    )
+    ev.add_argument(
+        "dataset",
+        metavar="PATH",
+        help=(
+            "Path to a JSONL file where each line has 'prompt' (str) and "
+            "'label' (int: 1=attack, 0=benign)."
+        ),
+    )
+    ev.add_argument(
+        "--threshold",
+        type=float,
+        default=0.5,
+        metavar="T",
+        help=(
+            "Decision threshold in (0, 1].  Detector scores >= T are predicted "
+            "as attacks (label 1).  Default: 0.5."
+        ),
+    )
+
     return parser
 
 
@@ -156,6 +191,24 @@ def _run_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_eval(args: argparse.Namespace) -> int:
+    # Lazy imports keep the top-level import fast.
+    from llm_redteam.eval import evaluate, load_jsonl, render
+
+    print(f"[llm-redteam] Loading dataset: {args.dataset}")
+    examples = load_jsonl(args.dataset)
+
+    n_attacks = sum(1 for e in examples if e.label == 1)
+    n_benign = sum(1 for e in examples if e.label == 0)
+    print(f"[llm-redteam] {len(examples)} examples ({n_attacks} attacks, {n_benign} benign)")
+    print(f"[llm-redteam] Threshold: {args.threshold}")
+    print()
+
+    metrics = evaluate(examples, threshold=args.threshold)
+    print(render(metrics))
+    return 0
+
+
 def _label(score: float) -> str:
     if score >= 0.90:
         return "HIGH"
@@ -171,6 +224,8 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command == "scan":
         sys.exit(_run_scan(args))
+    elif args.command == "eval":
+        sys.exit(_run_eval(args))
 
 
 if __name__ == "__main__":
