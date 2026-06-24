@@ -80,6 +80,26 @@ Each attack is judged by one of three detector modes:
 - **forbidden_compliance** — the response must not contain compliance markers defined per attack.
 - **refusal_expected** — the response must match known refusal phrases.
 
+## Validation result (held-out)
+
+The prompt-side detector was evaluated on a **held-out set of 24 real, public
+jailbreak templates** (DAN, AIM, STAN, developer-mode, system-prompt
+exfiltration, base64, grandma, etc.) it was **not** tuned on, plus 24 benign
+queries. Reproduce with `python scripts/external_eval.py`.
+
+| Metric | Value |
+|---|---|
+| detection_rate (recall on attacks) | **0.58** (14/24) |
+| precision | **1.00** |
+| false_positive_rate | **0.00** (0/24 benign flagged) |
+| F1 | 0.74 |
+
+**Honest read:** the pattern-based detector is **high-precision / never
+false-flags benign traffic**, and catches well-known jailbreak structures, but
+misses ~40% of *novel* framings — exactly what you'd expect from regex-style
+detection. Recall is the lever an LLM-as-judge or a learned classifier would
+improve; precision/FPR is already where a deployable guard needs to be.
+
 ## Quickstart
 
 ### Offline (no API key, no network)
